@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎀 Korean Photo Booth</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+body{
+background:linear-gradient(135deg,#ffd6e7,#e6d9ff,#d9f3ff);
+min-height:100vh;
+padding:30px;
+}
+
+.container{
+max-width:1200px;
+margin:auto;
+}
+
+.title{
+text-align:center;
+margin-bottom:20px;
+}
+
+.title h1{
+font-size:3rem;
+color:#ff5fa2;
+}
+
+.title p{
+color:#666;
+}
+
+.main{
+display:grid;
+grid-template-columns:1fr 350px;
+gap:20px;
+}
+
+.card{
+background:rgba(255,255,255,.4);
+backdrop-filter:blur(15px);
+border-radius:30px;
+padding:20px;
+box-shadow:0 10px 30px rgba(0,0,0,.08);
+}
+
+.camera{
+position:relative;
+}
+
+video{
+width:100%;
+border-radius:20px;
+}
+
+#flash{
+position:absolute;
+inset:0;
+background:white;
+opacity:0;
+pointer-events:none;
+border-radius:20px;
+}
+
+.timer{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+font-size:120px;
+font-weight:bold;
+color:white;
+text-shadow:0 0 20px black;
+display:none;
+}
+
+.controls h3{
+margin-top:15px;
+margin-bottom:10px;
+}
+
+select,
+button{
+width:100%;
+padding:14px;
+border:none;
+border-radius:16px;
+margin-bottom:12px;
+}
+
+button{
+background:#ff66a3;
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+
+button:hover{
+background:#ff4f95;
+}
+
+.result{
+margin-top:20px;
+text-align:center;
+}
+
+canvas{
+max-width:300px;
+width:100%;
+background:white;
+border-radius:20px;
+}
+
+.frame-pink{
+background:#ffd4eb;
+}
+
+.frame-black{
+background:#222;
+}
+
+.frame-lavender{
+background:#e7dbff;
+}
+
+@media(max-width:900px){
+.main{
+grid-template-columns:1fr;
+}
+.title h1{
+font-size:2rem;
+}
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="title">
+<h1>🎀 K-Photo Booth</h1>
+<p>Capture Your Cute Moments ✨</p>
+</div>
+
+<div class="main">
+
+<div class="card camera">
+
+<video id="video" autoplay playsinline></video>
+
+<div id="flash"></div>
+
+<div id="timer" class="timer">
+3
+</div>
+
+</div>
+
+<div class="card controls">
+
+<h3>🎨 Frame</h3>
+
+<select id="frame">
+<option value="pink">Pink Hearts</option>
+<option value="lavender">Lavender Dream</option>
+<option value="black">Classic Black</option>
+</select>
+
+<h3>🌈 Filter</h3>
+
+<select id="filter">
+<option value="normal">Normal</option>
+<option value="bw">Black & White</option>
+<option value="vintage">Vintage</option>
+<option value="cyberpunk">Cyberpunk</option>
+</select>
+
+<button id="startBtn">
+📸 Start Session
+</button>
+
+<button id="downloadBtn">
+💾 Download
+</button>
+
+</div>
+
+</div>
+
+<div class="card result">
+
+<h2>✨ Photostrip Result</h2>
+
+<canvas id="strip"></canvas>
+
+</div>
+
+</div>
+
+<script>
+
+const video = document.getElementById("video");
+const timer = document.getElementById("timer");
+const flash = document.getElementById("flash");
+
+const frameSelect = document.getElementById("frame");
+const filterSelect = document.getElementById("filter");
+
+const canvas = document.getElementById("strip");
+const ctx = canvas.getContext("2d");
+
+let photos=[];
+
+navigator.mediaDevices
+.getUserMedia({video:true})
+.then(stream=>{
+video.srcObject=stream;
+});
+
+function wait(ms){
+return new Promise(r=>setTimeout(r,ms));
+}
+
+async function countdown(){
+
+timer.style.display="block";
+
+for(let i=3;i>0;i--){
+
+timer.innerText=i;
+
+await wait(1000);
+
+}
+
+timer.style.display="none";
+
+}
+
+function flashEffect(){
+
+flash.style.opacity="1";
+
+setTimeout(()=>{
+flash.style.opacity="0";
+},150);
+
+}
+
+function applyFilter(context,w,h){
+
+const img=context.getImageData(0,0,w,h);
+const d=img.data;
+
+const filter=filterSelect.value;
+
+for(let i=0;i<d.length;i+=4){
+
+let r=d[i];
+let g=d[i+1];
+let b=d[i+2];
+
+if(filter==="bw"){
+
+let avg=(r+g+b)/3;
+
+d[i]=avg;
+d[i+1]=avg;
+d[i+2]=avg;
+
+}
+
+if(filter==="vintage"){
+
+d[i]=r*1.1+20;
+d[i+1]=g*1;
+d[i+2]=b*0.8;
+
+}
+
+if(filter==="cyberpunk"){
+
+d[i]=r*0.8;
+d[i+1]=g*1.2;
+d[i+2]=b*1.8;
+
+}
+
+}
+
+context.putImageData(img,0,0);
+
+}
+
+function capture(){
+
+const temp=document.createElement("canvas");
+
+temp.width=video.videoWidth;
+temp.height=video.videoHeight;
+
+const t=temp.getContext("2d");
+
+t.drawImage(video,0,0);
+
+applyFilter(t,temp.width,temp.height);
+
+photos.push(temp);
+
+flashEffect();
+
+}
+
+async function startSession(){
+
+photos=[];
+
+for(let i=0;i<4;i++){
+
+await countdown();
+
+capture();
+
+await wait(500);
+
+}
+
+generateStrip();
+
+}
+
+function generateStrip(){
+
+canvas.width=500;
+canvas.height=1550;
+
+let frame=frameSelect.value;
+
+if(frame==="pink")
+ctx.fillStyle="#ffd4eb";
+
+if(frame==="lavender")
+ctx.fillStyle="#e7dbff";
+
+if(frame==="black")
+ctx.fillStyle="#222";
+
+ctx.fillRect(0,0,500,1550);
+
+photos.forEach((img,index)=>{
+
+ctx.drawImage(
+img,
+50,
+50+(index*350),
+400,
+300
+);
+
+});
+
+ctx.fillStyle=
+frame==="black" ? "white" : "#ff5fa2";
+
+ctx.font="bold 30px Poppins";
+
+ctx.fillText(
+"🎀 K-PHOTO BOOTH",
+85,
+1480
+);
+
+ctx.font="20px Poppins";
+
+ctx.fillText(
+new Date().toLocaleDateString(),
+150,
+1515
+);
+
+}
+
+document
+.getElementById("startBtn")
+.onclick=startSession;
+
+document
+.getElementById("downloadBtn")
+.onclick=()=>{
+
+const a=document.createElement("a");
+
+a.download="photobooth.png";
+
+a.href=canvas.toDataURL("image/png");
+
+a.click();
+
+};
+
+</script>
+
+</body>
+</html>
